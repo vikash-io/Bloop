@@ -1,26 +1,241 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* GOOFY Warm Ivory, Deep Navy & Burnt Orange Palette */
+  --bg-ivory: #f5f1e9;
+  --bg-white: #ffffff;
+  --bg-sand: #e8d9c5;
+  --text-navy: #17212b;
+  --text-slate: #68717a;
+  --text-slate-body: #555e67;
+  --accent-orange: #e87545;
+  --accent-orange-ink: #b84a1e;
+  --border-sand: #ddd4c6;
+
+  --color-scrollbar-track: #ebe4d7;
+  --color-scrollbar-thumb: #9fa6ad;
+
+  accent-color: var(--accent-orange);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html {
+  background-color: var(--bg-ivory);
+  color: var(--text-navy);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  overflow-x: hidden;
+  text-align: start;
+}
+
+:where(a:any-link, button, summary, [role="button"], input[type="range"]) {
+  cursor: pointer;
+}
+
+.font-editorial {
+  font-family: var(--font-display), system-ui, sans-serif;
+  text-wrap: balance;
+}
+
+.prose-pretty {
+  text-wrap: pretty;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* High-contrast keyboard focus rings across ivory, white, and navy surfaces */
+:where(a:any-link, button, input, textarea, select, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--accent-orange-ink);
+  outline-offset: 3px;
+}
+
+.surface-navy :where(a:any-link, button, input, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--accent-orange);
+  outline-offset: 3px;
+}
+
+/* Subtle architectural registration grid */
+.ivory-grid {
+  background-image:
+    linear-gradient(to right, rgba(23, 33, 43, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 33, 43, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+.navy-grid {
+  background-image:
+    linear-gradient(to right, rgba(245, 241, 233, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 241, 233, 0.05) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* Warm showroom studio lighting gradients */
+.studio-spotlight-ivory {
+  background-image:
+    radial-gradient(circle at 68% 46%, rgba(232, 117, 69, 0.14) 0%, rgba(232, 217, 197, 0.36) 36%, rgba(245, 241, 233, 0) 70%);
+}
+
+.studio-spotlight-navy {
+  background-image:
+    radial-gradient(circle at 32% 48%, rgba(232, 117, 69, 0.18) 0%, rgba(232, 217, 197, 0.06) 34%, rgba(23, 33, 43, 0) 68%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes showroom-cue-pulse {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(6px);
+    }
+  }
+
+  .animate-scroll-cue {
+    animation: showroom-cue-pulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+}
+
+/* Compositor-only scroll motion keeping opacity 1 for immediate a11y tree exposure */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes goofy-scroll-settle {
+      from {
+        transform: translateY(16px);
+      }
+      to {
+        transform: translateY(0);
+      }
+    }
+
+    .scroll-reveal-native {
+      animation: goofy-scroll-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 20%;
+    }
+  }
+
+  .scroll-reveal-observer {
+    transform: translateY(14px);
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .scroll-reveal-observer[data-visible="true"] {
+    transform: translateY(0);
+  }
+
+  @keyframes goofy-pod-respond {
+    0% {
+      transform: translateY(0) scale(1);
+    }
+    35% {
+      transform: translateY(-4px) scale(1.015);
+    }
+    100% {
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes goofy-eq {
+    0%,
+    100% {
+      transform: scaleY(0.32);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  .animate-pod-respond {
+    animation: goofy-pod-respond 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .animate-eq-a {
+    transform-origin: bottom;
+    animation: goofy-eq 0.9s ease-in-out infinite;
+  }
+
+  .animate-eq-b {
+    transform-origin: bottom;
+    animation: goofy-eq 0.68s ease-in-out 0.14s infinite;
+  }
+
+  .animate-eq-c {
+    transform-origin: bottom;
+    animation: goofy-eq 1.04s ease-in-out 0.28s infinite;
+  }
+}
+
+/* Accessible post-interaction form validation */
+.field-error {
+  display: none;
+}
+
+.field-input:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #b91c1c;
+  background-color: rgba(185, 28, 28, 0.04);
+}
+
+.field-group:has(.field-input:is(:user-invalid, .user-invalid-fallback)) .field-error {
+  display: flex;
+}
+
+.field-input:is(:user-valid, .user-valid-fallback) {
+  border-color: #17212b;
+}
+
+@media (forced-colors: active) {
+  .editorial-frame,
+  .field-input {
+    border: 1px solid CanvasText;
+  }
+
+  :where(a:any-link, button, input):focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Pre-paint curtain to prevent homepage flash during first-visit session intro */
+.bloop-prepaint-curtain {
+  display: none;
+}
+
+html[data-bloop-intro="active"] {
+  overflow: hidden;
+}
+
+html[data-bloop-intro="active"] .bloop-prepaint-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  display: block;
+  background-color: #0e1217;
+  pointer-events: none;
 }

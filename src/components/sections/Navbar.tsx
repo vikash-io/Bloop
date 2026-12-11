@@ -7,11 +7,13 @@ import { motion } from "framer-motion";
 import { COMPANY_NAV_CENTER } from "@/data/bloop";
 import { BloopBrandLogo } from "@/components/ui/BloopBrandLogo";
 import { ShowroomScrollProgress } from "@/components/ui/MotionPrimitives";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { useCart } from "@/components/cart/CartProvider";
 
 export function Navbar() {
   const pathname = usePathname();
   const { totalCount } = useCart();
+  const { user, profile, loading: authLoading } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleBtnRef = useRef<HTMLButtonElement>(null);
 
@@ -33,10 +35,10 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#DDD4C6] bg-[#F5F1E9]/90 backdrop-blur-md">
       <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between px-5 py-2.5 sm:px-8 lg:px-12">
-        {/* Left: BLOOP Logo */}
+        {/* Left: ITZU Logo */}
         <Link
           href="/"
-          aria-label="BLOOP Home"
+          aria-label="ITZU Home"
           className="inline-flex min-h-11 items-center py-1 transition-opacity duration-200 hover:opacity-80"
         >
           <BloopBrandLogo surface="light" />
@@ -77,7 +79,7 @@ export function Navbar() {
           </ul>
         </nav>
 
-        {/* Right: Support · Cart with live item count */}
+        {/* Right: Support · Account/Sign In · Cart */}
         <div className="flex items-center gap-3">
           <Link
             href="/support"
@@ -101,6 +103,76 @@ export function Navbar() {
               />
             )}
           </Link>
+
+          <Link
+            href={user ? "/account" : "/login"}
+            aria-current={
+              isNavActive("/account") || isNavActive("/login") ? "page" : undefined
+            }
+            className={`relative hidden min-h-11 items-center px-1 text-sm font-medium transition-colors duration-200 lg:inline-flex ${
+              isNavActive("/account") || isNavActive("/login")
+                ? "text-[#17212B]"
+                : "text-[#555E67] hover:text-[#17212B]"
+            }`}
+          >
+            {authLoading
+              ? "Account"
+              : user
+                ? profile?.full_name?.trim()
+                  ? profile.full_name.trim().split(/\s+/)[0]
+                  : "Account"
+                : "Sign In"}
+            {(isNavActive("/account") || isNavActive("/login")) && (
+              <motion.span
+                layoutId="bloop-nav-underline"
+                transition={{
+                  type: "spring",
+                  stiffness: 380,
+                  damping: 32,
+                }}
+                className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#E87545]"
+              />
+            )}
+          </Link>
+
+          {user && (
+            <Link
+              href="/orders"
+              aria-current={isNavActive("/orders") ? "page" : undefined}
+              className={`relative hidden min-h-11 items-center px-1 text-sm font-medium transition-colors duration-200 lg:inline-flex ${
+                isNavActive("/orders")
+                  ? "text-[#17212B]"
+                  : "text-[#555E67] hover:text-[#17212B]"
+              }`}
+            >
+              Orders
+              {isNavActive("/orders") && (
+                <motion.span
+                  layoutId="bloop-nav-underline"
+                  transition={{
+                    type: "spring",
+                    stiffness: 380,
+                    damping: 32,
+                  }}
+                  className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#E87545]"
+                />
+              )}
+            </Link>
+          )}
+
+          {user && profile?.role === "admin" && (
+            <Link
+              href="/admin"
+              aria-current={isNavActive("/admin") ? "page" : undefined}
+              className={`hidden min-h-9 items-center border px-2.5 font-[family-name:var(--font-mono)] text-[11px] font-semibold tracking-wider uppercase transition-colors lg:inline-flex ${
+                isNavActive("/admin")
+                  ? "border-[#17212B] bg-[#17212B] text-[#FFFFFF]"
+                  : "border-[#E87545] text-[#B84A1E] hover:bg-[#E87545] hover:text-[#17212B]"
+              }`}
+            >
+              Admin
+            </Link>
+          )}
 
           <Link
             href="/cart"
@@ -179,7 +251,20 @@ export function Navbar() {
         >
           <nav aria-label="Mobile Primary">
             <ul className="flex flex-col divide-y divide-[#DDD4C6]/70">
-              {[...COMPANY_NAV_CENTER, { label: "Support", href: "/support" }].map(
+              {[
+                ...COMPANY_NAV_CENTER,
+                { label: "Support", href: "/support" },
+                {
+                  label: user ? "My Account" : "Sign In",
+                  href: user ? "/account" : "/login",
+                },
+                ...(user
+                  ? [{ label: "My Orders", href: "/orders" }]
+                  : []),
+                ...(user && profile?.role === "admin"
+                  ? [{ label: "Admin Console", href: "/admin" }]
+                  : []),
+              ].map(
                 (item) => {
                   const active = isNavActive(item.href);
                   return (

@@ -21,13 +21,13 @@ export const COMPANY_PHILOSOPHY_PILLARS: CompanyPillar[] = [
     index: "01",
     title: "Personality in physical form",
     description:
-      "We design compact electronics that feel welcoming on a desk or keyring—giving quiet digital tools tangible presence.",
+      "Inspired by \"It's you,\" ITZU shapes compact electronics that feel personal on a desk or keyring—giving quiet digital tools unmistakable warmth.",
   },
   {
     index: "02",
     title: "Focused over bloated",
     description:
-      "Every BLOOP product centers on a clear set of everyday moments rather than chasing endless notification feeds.",
+      "Every ITZU product centers on a clear set of everyday moments—your music, your photos, your rhythm—rather than chasing endless notification feeds.",
   },
   {
     index: "03",
@@ -45,17 +45,17 @@ export interface SupportFaq {
   answer: string;
 }
 
-export const BLOOP_FAQS: SupportFaq[] = [
+export const ITZU_FAQS: SupportFaq[] = [
   {
-    id: "faq-bloop-1",
+    id: "faq-itzu-1",
     productSlug: "general",
-    category: "BLOOP",
-    question: "What is BLOOP?",
+    category: "ITZU",
+    question: "What does ITZU mean?",
     answer:
-      "BLOOP is a consumer technology and product design company creating thoughtfully engineered hardware that brings personality, creativity, and everyday usefulness into compact objects.",
+      "ITZU comes from the phrase \"It's you.\" It is our design principle for personal consumer hardware: small, expressive objects built around your mood, music, and memories without overwhelming screens.",
   },
   {
-    id: "faq-bloop-2",
+    id: "faq-itzu-2",
     productSlug: "general",
     category: "ORDERING",
     question: "How do pre-launch orders and pricing work?",
@@ -87,3 +87,5 @@ export const BLOOP_FAQS: SupportFaq[] = [
       "Yes—Goofy supports adjustable display brightness and lets you browse stored photos either via slideshow or by touching the display to change photos.",
   },
 ];
+
+export const BLOOP_FAQS = ITZU_FAQS;

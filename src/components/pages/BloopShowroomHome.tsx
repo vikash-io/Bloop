@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AnimatePresence,
   motion,
@@ -13,9 +14,16 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
-import { BloopProduct } from "@/data/products";
 import { COMPANY_PHILOSOPHY_PILLARS } from "@/data/bloop";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { ITZU_INTRO_STORAGE_KEY } from "@/components/intro/BloopIntroOverlay";
 import { useCart } from "@/components/cart/CartProvider";
+import { useCatalog } from "@/components/products/CatalogProvider";
+import {
+  CatalogEmptyState,
+  CatalogErrorState,
+  CatalogLoadingState,
+} from "@/components/products/CatalogStates";
 import {
   KineticHeadingMask,
   RevealSection,
@@ -105,41 +113,123 @@ const INSPECTION_CHAPTERS: InspectionChapter[] = [
   },
 ];
 
-interface BloopShowroomHomeProps {
-  products: BloopProduct[];
-}
-
-export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
-  const featured = products[0];
+export function BloopShowroomHome() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+  const { products, status, errorMessage, refreshCatalog } = useCatalog();
+  const featured =
+    products.find((p) => p.slug === "goofy") ?? products[0] ?? null;
   const shouldReduceMotion = useReducedMotion();
   const { getSelectedVariant, setSelectedVariant, addToCart } = useCart();
 
   // Interactive showroom state
-  const selectedVariant = getSelectedVariant(featured);
+  const selectedVariant = featured ? getSelectedVariant(featured) : null;
   const [heroShowcaseIdx, setHeroShowcaseIdx] = useState(0);
   const [activeChapterIdx, setActiveChapterIdx] = useState(0);
   const [addedFeedback, setAddedFeedback] = useState<string | null>(null);
+  const [introComplete, setIntroComplete] = useState(false);
+  const [pendingLoginRedirect, setPendingLoginRedirect] = useState(false);
 
-  const heroAngles = [
-    {
-      label: "Signature Finish",
-      image: featured.variants[0]?.image ?? featured.heroImage,
-      alt: featured.variants[0]?.alt ?? featured.heroAlt,
-      tag: "BLP-GFY-01 // NAVY & ORANGE",
-    },
-    {
-      label: "Macro Engineering",
-      image: "/renders/goofy-macro.jpg",
-      alt: "Macro engineering view of BLOOP compact hardware construction.",
-      tag: "BLOOP STUDIO // MACRO",
-    },
-    {
-      label: "Everyday Carry",
-      image: "/renders/goofy-lifestyle.jpg",
-      alt: "BLOOP companion hardware alongside daily carry objects on travertine.",
-      tag: "BLOOP // EVERYDAY CARRY",
-    },
-  ];
+  // Track when the ITZU intro overlay finishes so we only transition to Google login afterward
+  useEffect(() => {
+    const checkSettled = () => {
+      try {
+        const seen = sessionStorage.getItem(ITZU_INTRO_STORAGE_KEY) === "1";
+        const shell = document.getElementById("bloop-app-shell");
+        const isInert = shell?.getAttribute("aria-hidden") === "true";
+        if (seen && !isInert) {
+          setIntroComplete(true);
+        }
+      } catch {
+        setIntroComplete(true);
+      }
+    };
+
+    const handleComplete = () => setIntroComplete(true);
+    window.addEventListener("itzu:intro-complete", handleComplete);
+    const poll = setTimeout(checkSettled, 80);
+
+    return () => {
+      window.removeEventListener("itzu:intro-complete", handleComplete);
+      clearTimeout(poll);
+    };
+  }, []);
+
+  // Mandatory first-visit redirect after landing + intro for unauthenticated visitors (zero redirect loops)
+  useEffect(() => {
+    if (authLoading || user || !introComplete) {
+      return;
+    }
+
+    let alreadyRedirected = false;
+    try {
+      alreadyRedirected =
+        sessionStorage.getItem("itzu_landing_login_redirected") === "1";
+    } catch {
+      alreadyRedirected = false;
+    }
+
+    if (alreadyRedirected) {
+      return;
+    }
+
+    const bannerTimer = setTimeout(() => setPendingLoginRedirect(true), 0);
+    const redirectTimer = setTimeout(() => {
+      try {
+        sessionStorage.setItem("itzu_landing_login_redirected", "1");
+      } catch {
+        // Ignore storage restrictions
+      }
+      router.push("/login?next=/products");
+    }, 2600);
+
+    return () => {
+      clearTimeout(bannerTimer);
+      clearTimeout(redirectTimer);
+    };
+  }, [authLoading, user, introComplete, router]);
+
+  const hasSupabaseGallery = Boolean(
+    featured?.gallery.some((angle) => angle.image.startsWith("http"))
+  );
+
+  const heroAngles =
+    hasSupabaseGallery && featured && featured.gallery.length > 0
+      ? featured.gallery.slice(0, 3).map((angle, idx) => ({
+          label: angle.label,
+          image: angle.image,
+          alt: angle.alt,
+          tag:
+            idx === 0
+              ? `${featured.skuPrefix} // PRIMARY`
+              : `${featured.skuPrefix} // ${angle.viewTag}`,
+        }))
+      : [
+          {
+            label: "Signature Finish",
+            image:
+              featured?.variants[0]?.image ??
+              featured?.heroImage ??
+              "/renders/goofy-ivory-front.jpg",
+            alt:
+              featured?.variants[0]?.alt ??
+              featured?.heroAlt ??
+              "3D concept render of Goofy Companion by ITZU resting on warm ivory pedestal.",
+            tag: "ITZ-GFY-01 // NAVY & ORANGE",
+          },
+          {
+            label: "Macro Engineering",
+            image: "/renders/goofy-macro.jpg",
+            alt: "Macro engineering view of ITZU compact hardware construction.",
+            tag: "ITZU STUDIO // MACRO",
+          },
+          {
+            label: "Everyday Carry",
+            image: "/renders/goofy-lifestyle.jpg",
+            alt: "ITZU companion hardware alongside daily carry objects on travertine.",
+            tag: "ITZU // EVERYDAY CARRY",
+          },
+        ];
   const activeHeroStage = heroAngles[heroShowcaseIdx] ?? heroAngles[0];
   const activeChapter =
     INSPECTION_CHAPTERS[activeChapterIdx] ?? INSPECTION_CHAPTERS[0];
@@ -203,9 +293,10 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
   );
 
   const handleQuickAddVariant = () => {
+    if (!featured || !selectedVariant) return;
     addToCart(featured, selectedVariant.id, 1);
     setAddedFeedback(
-      `Added ${featured.name} (${selectedVariant.name}) to BLOOP cart.`
+      `Added ${featured.name} (${selectedVariant.name}) to ITZU cart.`
     );
   };
 
@@ -216,7 +307,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
          ================================================================= */}
       <section
         ref={heroSectionRef}
-        className="studio-spotlight-ivory relative flex min-h-[calc(100svh-4rem)] flex-col justify-between overflow-hidden bg-[#F5F1E9] pt-8 pb-8 sm:pt-12 sm:pb-10"
+        className="studio-spotlight-ivory relative flex min-h-[calc(100svh-4rem)] flex-col justify-between overflow-hidden bg-[#F5F1E9] pt-6 pb-6 sm:pt-10 sm:pb-8"
         aria-labelledby="main-heading"
       >
         <motion.div
@@ -227,7 +318,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
 
         <div className="relative z-10 mx-auto my-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Left: BLOOP Company Typography & Reveal */}
+            {/* Left: ITZU Company Typography & Reveal */}
             <motion.div
               style={shouldReduceMotion ? undefined : { y: heroTextY }}
               className="flex flex-col items-start lg:col-span-6"
@@ -238,11 +329,11 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                 transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                 className="flex flex-wrap items-center gap-3 font-[family-name:var(--font-mono)] text-xs font-medium tracking-[0.18em] text-[#B84A1E] uppercase"
               >
-                <span>BLOOP</span>
+                <span>ITZU</span>
                 <span aria-hidden="true" className="text-[#68717A]">
                   /
                 </span>
-                <span>CONSUMER TECHNOLOGY STUDIO</span>
+                <span>&ldquo;IT&apos;S YOU&rdquo; · PERSONAL COMPANION STUDIO</span>
               </motion.div>
 
               <h1
@@ -253,12 +344,12 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                   lineHeight: 0.94,
                 }}
               >
-                <KineticHeadingMask delay={0.05}>Small ideas.</KineticHeadingMask>
+                <KineticHeadingMask delay={0.05}>Personal tech.</KineticHeadingMask>
                 <KineticHeadingMask delay={0.14} className="text-[#B84A1E]">
-                  Extraordinary
+                  Built around
                 </KineticHeadingMask>
                 <KineticHeadingMask delay={0.22} className="text-[#B84A1E]">
-                  experiences.
+                  It&apos;s you.
                 </KineticHeadingMask>
               </h1>
 
@@ -272,9 +363,10 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                 }}
                 className="prose-pretty mt-6 max-w-lg text-base leading-relaxed text-[#555E67] sm:text-lg"
               >
-                BLOOP designs compact, expressive hardware objects that bring
-                character and tangible utility into daily life—opening with our
-                debut interactive companion,{" "}
+                <strong className="font-semibold text-[#17212B]">ITZU</strong>{" "}
+                takes its name from <em>&ldquo;It&apos;s you.&rdquo;</em> We craft
+                compact, expressive hardware objects that reflect the person carrying
+                them—opening with our debut interactive companion,{" "}
                 <strong className="font-semibold text-[#17212B]">GOOFY</strong>.
               </motion.p>
 
@@ -288,26 +380,49 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                 }}
                 className="mt-8 flex flex-wrap items-center gap-4"
               >
-                <Link
-                  href="/products"
-                  className="inline-flex min-h-12 items-center justify-center gap-2.5 bg-[#17212B] px-7 py-3 text-sm font-semibold text-[#FFFFFF] transition-colors duration-200 hover:bg-[#E87545] hover:text-[#17212B]"
-                >
-                  <span>Explore All Products</span>
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 20 20"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
+                {user ? (
+                  <Link
+                    href="/products"
+                    className="inline-flex min-h-12 items-center justify-center gap-2.5 bg-[#17212B] px-7 py-3 text-sm font-semibold text-[#FFFFFF] transition-colors duration-200 hover:bg-[#E87545] hover:text-[#17212B]"
                   >
-                    <path
-                      d="M5 10h10M11 6l4 4-4 4"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </Link>
+                    <span>Explore All Products</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
+                      <path
+                        d="M5 10h10M11 6l4 4-4 4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/login?next=/products"
+                    className="inline-flex min-h-12 items-center justify-center gap-2.5 bg-[#17212B] px-7 py-3 text-sm font-semibold text-[#FFFFFF] transition-colors duration-200 hover:bg-[#E87545] hover:text-[#17212B]"
+                  >
+                    <span>Continue with Google</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
+                      <path
+                        d="M5 10h10M11 6l4 4-4 4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </Link>
+                )}
 
                 <a
                   href="#featured-goofy"
@@ -316,6 +431,15 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                   Spotlight: GOOFY
                 </a>
               </motion.div>
+
+              {pendingLoginRedirect && !user && (
+                <p
+                  role="status"
+                  className="mt-4 font-[family-name:var(--font-mono)] text-xs font-medium text-[#B84A1E]"
+                >
+                  Continuing to Google Sign-In so you can unlock ITZU products &amp; shop...
+                </p>
+              )}
 
               {/* Showroom Angle Switcher on Hero Stage */}
               <div
@@ -410,7 +534,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                   {/* Minimal exhibition plaque */}
                   <div className="pointer-events-none absolute top-3.5 right-3.5 left-3.5 flex items-center justify-between font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase">
                     <span className="border border-[#17212B]/15 bg-[#F5F1E9]/90 px-2.5 py-1 font-semibold text-[#17212B] backdrop-blur-sm">
-                      BLOOP EXHIBITION 01
+                      ITZU EXHIBITION 01
                     </span>
                     <span className="border border-[#17212B]/15 bg-[#17212B]/85 px-2.5 py-1 text-[#F5F1E9] backdrop-blur-sm">
                       CONCEPT HARDWARE
@@ -449,7 +573,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                 />
               </svg>
             </span>
-            <span>Scroll to explore BLOOP showroom</span>
+            <span>Scroll to explore ITZU showroom</span>
           </a>
 
           <span className="hidden font-[family-name:var(--font-mono)] text-[11px] tracking-[0.14em] text-[#68717A] uppercase sm:inline">
@@ -459,7 +583,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
       </section>
 
       {/* =================================================================
-          1. CINEMATIC BLOOP INTRODUCTION — PARENT COMPANY ARCHITECTURE
+          1. CINEMATIC ITZU INTRODUCTION — "IT'S YOU" ARCHITECTURE
          ================================================================= */}
       <section
         id="bloop-intro"
@@ -471,47 +595,47 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
             <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-start">
               <div className="lg:col-span-5">
                 <p className="font-[family-name:var(--font-mono)] text-xs font-medium tracking-[0.18em] text-[#B84A1E] uppercase">
-                  01 // The Company
+                  01 // Meaning of ITZU
                 </p>
                 <h2
                   id="bloop-intro-heading"
                   className="font-editorial mt-3 text-3xl font-bold tracking-[-0.03em] text-[#17212B] sm:text-5xl"
                   style={{ lineHeight: 1.02 }}
                 >
-                  A studio crafting quiet companions for daily life.
+                  Technology with quiet warmth, because &ldquo;It&apos;s you.&rdquo;
                 </h2>
               </div>
 
               <div className="lg:col-span-7">
                 <p className="prose-pretty text-base leading-relaxed text-[#555E67] sm:text-xl">
-                  Most personal electronics are built either to shout for
-                  attention or disappear inside cold plastic.{" "}
-                  <strong className="font-semibold text-[#17212B]">BLOOP</strong>{" "}
-                  takes a different direction: creating focused, tactile devices
-                  across companion carry, audio utility, and desk objects—each
-                  grounded in expressive personality and calm industrial craft.
+                  Most personal electronics demand constant attention or vanish
+                  inside cold plastic.{" "}
+                  <strong className="font-semibold text-[#17212B]">ITZU</strong>{" "}
+                  — inspired by <em>&ldquo;It&apos;s you&rdquo;</em> — builds
+                  intimate companion objects for desks and keyrings that reflect
+                  your music, memories, and daily rhythm cleanly.
                 </p>
 
-                <div className="mt-10 grid grid-cols-1 gap-6 border-y border-[#DDD4C6] py-7 sm:grid-cols-3">
-                  <div>
+                <div className="mt-10 grid grid-cols-1 gap-6 border-y border-[#DDD4C6] py-7 sm:grid-cols-3 sm:gap-0">
+                  <div className="sm:pr-6">
                     <p className="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] text-[#68717A] uppercase">
-                      Studio Focus
+                      01 · Studio Focus
                     </p>
                     <p className="font-editorial mt-1.5 text-lg font-bold text-[#17212B]">
                       Compact Hardware
                     </p>
                   </div>
-                  <div>
+                  <div className="sm:border-l sm:border-[#DDD4C6] sm:px-6">
                     <p className="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] text-[#68717A] uppercase">
-                      Debut Object
+                      02 · Debut Object
                     </p>
                     <p className="font-editorial mt-1.5 text-lg font-bold text-[#B84A1E]">
                       Product 01: GOOFY
                     </p>
                   </div>
-                  <div>
+                  <div className="sm:border-l sm:border-[#DDD4C6] sm:pl-6">
                     <p className="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] text-[#68717A] uppercase">
-                      Store Architecture
+                      03 · Store Architecture
                     </p>
                     <p className="font-editorial mt-1.5 text-lg font-bold text-[#17212B]">
                       Multi-Product Lineup
@@ -524,7 +648,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                     href="/about"
                     className="inline-flex min-h-11 items-center border-b-2 border-[#17212B] text-sm font-semibold text-[#17212B] transition-colors hover:border-[#E87545] hover:text-[#B84A1E]"
                   >
-                    Read BLOOP Manifesto →
+                    Read ITZU Manifesto →
                   </Link>
                   <Link
                     href="/products"
@@ -558,139 +682,175 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                   id="featured-goofy-heading"
                   className="font-editorial mt-2 text-4xl font-bold tracking-[-0.035em] text-[#F5F1E9] sm:text-5xl"
                 >
-                  {featured.name}
+                  {featured ? featured.name : "Featured Hardware"}
                 </h2>
               </div>
-              <p className="font-[family-name:var(--font-mono)] text-xs tracking-[0.14em] text-[#E8D9C5]/80 uppercase">
-                STATUS: {featured.availabilityStatus} · {featured.priceDisplay}
-              </p>
+              {featured && (
+                <p className="font-[family-name:var(--font-mono)] text-xs tracking-[0.14em] text-[#E8D9C5]/80 uppercase">
+                  {featured.availabilityStatus} · {featured.priceDisplay}
+                </p>
+              )}
             </div>
 
-            <div className="mt-12 grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
-              {/* Interactive Finish Stage */}
-              <div className="lg:col-span-6">
-                <figure>
-                  <div className="relative aspect-square w-full overflow-hidden border border-[#F5F1E9]/20 bg-[#101820]">
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={selectedVariant.image}
-                        initial={
-                          shouldReduceMotion ? false : { opacity: 0.45, scale: 0.96 }
-                        }
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={
-                          shouldReduceMotion ? undefined : { opacity: 0.45, scale: 1.02 }
-                        }
-                        transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                        className="relative h-full w-full"
-                      >
-                        <Image
-                          src={selectedVariant.image}
-                          alt={selectedVariant.alt}
-                          fill
-                          sizes="(max-width: 1024px) 100vw, 48vw"
-                          className="object-cover"
-                        />
-                      </motion.div>
-                    </AnimatePresence>
+            <div className="mt-12">
+              {status === "loading" && <CatalogLoadingState surface="navy" />}
+              {status === "error" && (
+                <CatalogErrorState
+                  surface="navy"
+                  message={errorMessage}
+                  onRetry={() => void refreshCatalog()}
+                />
+              )}
+              {status === "empty" && (
+                <CatalogEmptyState
+                  surface="navy"
+                  onRetry={() => void refreshCatalog()}
+                />
+              )}
+              {status === "ready" && featured && selectedVariant && (
+                <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
+                  {/* Interactive Finish Stage */}
+                  <div className="lg:col-span-6">
+                    <figure>
+                      <div className="relative aspect-square w-full overflow-hidden border border-[#F5F1E9]/20 bg-[#101820]">
+                        {selectedVariant.image ? (
+                          <AnimatePresence mode="wait">
+                            <motion.div
+                              key={selectedVariant.image}
+                              initial={
+                                shouldReduceMotion
+                                  ? false
+                                  : { opacity: 0.45, scale: 0.96 }
+                              }
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={
+                                shouldReduceMotion
+                                  ? undefined
+                                  : { opacity: 0.45, scale: 1.02 }
+                              }
+                              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                              className="relative h-full w-full"
+                            >
+                              <Image
+                                src={selectedVariant.image}
+                                alt={selectedVariant.alt}
+                                fill
+                                sizes="(max-width: 1024px) 100vw, 48vw"
+                                className="object-cover"
+                              />
+                            </motion.div>
+                          </AnimatePresence>
+                        ) : (
+                          <div className="navy-grid flex h-full w-full items-center justify-center p-8 text-center">
+                            <span className="font-editorial text-3xl font-bold text-[#F5F1E9]">
+                              {featured.name}
+                            </span>
+                          </div>
+                        )}
 
-                    <div className="pointer-events-none absolute right-4 bottom-4 left-4 flex items-center justify-between font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase">
-                      <span className="border border-[#F5F1E9]/20 bg-[#17212B]/85 px-2.5 py-1 text-[#F5F1E9] backdrop-blur-sm">
-                        {selectedVariant.name}
-                      </span>
-                      <span className="border border-[#E87545]/40 bg-[#17212B]/85 px-2.5 py-1 text-[#E87545] backdrop-blur-sm">
-                        CONCEPT RENDER
-                      </span>
+                        <div className="pointer-events-none absolute right-4 bottom-4 left-4 flex items-center justify-between font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase">
+                          <span className="border border-[#F5F1E9]/20 bg-[#17212B]/85 px-2.5 py-1 text-[#F5F1E9] backdrop-blur-sm">
+                            {selectedVariant.name}
+                          </span>
+                          <span className="border border-[#E87545]/40 bg-[#17212B]/85 px-2.5 py-1 text-[#E87545] backdrop-blur-sm">
+                            CONCEPT RENDER
+                          </span>
+                        </div>
+                      </div>
+                    </figure>
+                  </div>
+
+                  {/* Editorial Dossier + Quick Add */}
+                  <div className="lg:col-span-6">
+                    <span className="inline-block border border-[#E87545]/40 bg-[#E87545]/10 px-3 py-1 font-[family-name:var(--font-mono)] text-xs font-semibold text-[#E87545]">
+                      {featured.category}
+                    </span>
+
+                    <p className="font-editorial mt-5 text-2xl font-bold text-[#F5F1E9] sm:text-3xl">
+                      &ldquo;{featured.tagline}&rdquo;
+                    </p>
+
+                    <p className="prose-pretty mt-4 text-base leading-relaxed text-[#E8D9C5]/85">
+                      {featured.shortDescription}
+                    </p>
+
+                    <p className="mt-4 font-[family-name:var(--font-mono)] text-sm font-semibold text-[#E87545]">
+                      Price: {featured.priceDisplay}
+                    </p>
+
+                    {/* Live Finish Switcher */}
+                    <fieldset className="mt-7">
+                      <legend className="mb-3 font-[family-name:var(--font-mono)] text-xs tracking-[0.12em] text-[#E8D9C5]/75 uppercase">
+                        Preview Finish —{" "}
+                        <span className="font-semibold text-[#F5F1E9]">
+                          {selectedVariant.name}
+                        </span>
+                      </legend>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {featured.variants.map((variant) => {
+                          const active = variant.id === selectedVariant.id;
+                          return (
+                            <button
+                              key={variant.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setSelectedVariant(featured.slug, variant.id);
+                                setAddedFeedback(null);
+                              }}
+                              className={`flex min-h-11 items-center gap-2.5 border px-3.5 py-2 text-left text-xs font-semibold transition-colors ${
+                                active
+                                  ? "border-[#E87545] bg-[#E87545] text-[#17212B]"
+                                  : "border-[#F5F1E9]/20 bg-[#101820]/60 text-[#F5F1E9] hover:border-[#E8D9C5]/60"
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/40"
+                                style={{ backgroundColor: variant.swatchHex }}
+                              />
+                              <span className="truncate">{variant.shortName}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-3 text-xs text-[#E8D9C5]/75">
+                        {selectedVariant.finishNote}
+                      </p>
+                    </fieldset>
+
+                    <div className="mt-8 flex flex-wrap gap-3.5">
+                      <Link
+                        href={`/products/${featured.slug}`}
+                        className="inline-flex min-h-12 items-center justify-center bg-[#E87545] px-7 text-sm font-bold text-[#17212B] transition-opacity hover:opacity-90"
+                      >
+                        Enter {featured.name} Experience
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleQuickAddVariant}
+                        className="inline-flex min-h-12 items-center justify-center border border-[#F5F1E9]/35 px-6 text-sm font-semibold text-[#F5F1E9] transition-colors hover:border-[#F5F1E9] hover:bg-[#F5F1E9] hover:text-[#17212B]"
+                      >
+                        Add Finish to Cart
+                      </button>
+                    </div>
+
+                    <div aria-live="polite" className="mt-3 min-h-5">
+                      {addedFeedback && (
+                        <p className="text-xs font-medium text-[#E8D9C5]">
+                          {addedFeedback}{" "}
+                          <Link
+                            href="/cart"
+                            className="font-semibold text-[#E87545] underline"
+                          >
+                            Open Cart →
+                          </Link>
+                        </p>
+                      )}
                     </div>
                   </div>
-                </figure>
-              </div>
-
-              {/* Editorial Dossier + Quick Add */}
-              <div className="lg:col-span-6">
-                <span className="inline-block border border-[#E87545]/40 bg-[#E87545]/10 px-3 py-1 font-[family-name:var(--font-mono)] text-xs font-semibold text-[#E87545]">
-                  {featured.category}
-                </span>
-
-                <p className="font-editorial mt-5 text-2xl font-bold text-[#F5F1E9] sm:text-3xl">
-                  &ldquo;{featured.tagline}&rdquo;
-                </p>
-
-                <p className="prose-pretty mt-4 text-base leading-relaxed text-[#E8D9C5]/85">
-                  {featured.shortDescription}
-                </p>
-
-                {/* Live Finish Switcher */}
-                <fieldset className="mt-8">
-                  <legend className="mb-3 font-[family-name:var(--font-mono)] text-xs tracking-[0.12em] text-[#E8D9C5]/75 uppercase">
-                    Preview Finish —{" "}
-                    <span className="font-semibold text-[#F5F1E9]">
-                      {selectedVariant.name}
-                    </span>
-                  </legend>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {featured.variants.map((variant) => {
-                      const active = variant.id === selectedVariant.id;
-                      return (
-                        <button
-                          key={variant.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            setSelectedVariant(featured.slug, variant.id);
-                            setAddedFeedback(null);
-                          }}
-                          className={`flex min-h-11 items-center gap-2.5 border px-3.5 py-2 text-left text-xs font-semibold transition-colors ${
-                            active
-                              ? "border-[#E87545] bg-[#E87545] text-[#17212B]"
-                              : "border-[#F5F1E9]/20 bg-[#101820]/60 text-[#F5F1E9] hover:border-[#E8D9C5]/60"
-                          }`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/40"
-                            style={{ backgroundColor: variant.swatchHex }}
-                          />
-                          <span className="truncate">{variant.shortName}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-3 text-xs text-[#E8D9C5]/75">
-                    {selectedVariant.finishNote}
-                  </p>
-                </fieldset>
-
-                <div className="mt-8 flex flex-wrap gap-3.5">
-                  <Link
-                    href={`/products/${featured.slug}`}
-                    className="inline-flex min-h-12 items-center justify-center bg-[#E87545] px-7 text-sm font-bold text-[#17212B] transition-opacity hover:opacity-90"
-                  >
-                    Enter {featured.name} Experience
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleQuickAddVariant}
-                    className="inline-flex min-h-12 items-center justify-center border border-[#F5F1E9]/35 px-6 text-sm font-semibold text-[#F5F1E9] transition-colors hover:border-[#F5F1E9] hover:bg-[#F5F1E9] hover:text-[#17212B]"
-                  >
-                    Add Finish to Cart
-                  </button>
                 </div>
-
-                <div aria-live="polite" className="mt-3 min-h-5">
-                  {addedFeedback && (
-                    <p className="text-xs font-medium text-[#E8D9C5]">
-                      {addedFeedback}{" "}
-                      <Link
-                        href="/cart"
-                        className="font-semibold text-[#E87545] underline"
-                      >
-                        Open Cart →
-                      </Link>
-                    </p>
-                  )}
-                </div>
-              </div>
+              )}
             </div>
           </RevealSection>
         </div>
@@ -862,7 +1022,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
       </section>
 
       {/* =================================================================
-          4. EXPLORE ALL BLOOP PRODUCTS — MULTI-PRODUCT ECOSYSTEM
+          4. EXPLORE ALL ITZU PRODUCTS — MULTI-PRODUCT ECOSYSTEM
          ================================================================= */}
       <section
         id="bloop-collection"
@@ -874,13 +1034,13 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
                 <p className="font-[family-name:var(--font-mono)] text-xs font-medium tracking-[0.18em] text-[#B84A1E] uppercase">
-                  04 // BLOOP Collection
+                  04 // ITZU Collection
                 </p>
                 <h2
                   id="bloop-collection-heading"
                   className="font-editorial mt-2 text-3xl font-bold tracking-[-0.03em] text-[#17212B] sm:text-5xl"
                 >
-                  Explore all BLOOP products
+                  Explore all ITZU products
                 </h2>
               </div>
               <div className="flex flex-wrap gap-4">
@@ -900,61 +1060,98 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
             </div>
 
             <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Active Product Cards from centralized BLOOP_PRODUCTS */}
-              {products.map((product) => (
-                <article
-                  key={product.id}
-                  className="group flex flex-col justify-between border border-[#17212B] bg-[#F5F1E9] p-6 sm:p-8 lg:col-span-6"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-[family-name:var(--font-mono)] text-xs">
-                      <span className="bg-[#E8D9C5] px-2.5 py-1 font-semibold text-[#17212B]">
-                        {product.category}
-                      </span>
-                      <span className="font-semibold text-[#B84A1E]">
-                        {product.availabilityStatus} · {product.priceDisplay}
-                      </span>
-                    </div>
+              {status === "loading" && (
+                <div className="lg:col-span-6">
+                  <CatalogLoadingState surface="white" />
+                </div>
+              )}
 
-                    <div className="mt-5 overflow-hidden border border-[#DDD4C6] bg-[#FFFFFF]">
-                      <div className="relative aspect-[16/10] w-full transition-transform duration-500 group-hover:scale-[1.03]">
-                        <Image
-                          src={product.heroImage}
-                          alt={product.heroAlt}
-                          fill
-                          sizes="(max-width: 1024px) 100vw, 45vw"
-                          className="object-cover"
-                        />
+              {status === "error" && (
+                <div className="lg:col-span-6">
+                  <CatalogErrorState
+                    surface="white"
+                    message={errorMessage}
+                    onRetry={() => void refreshCatalog()}
+                  />
+                </div>
+              )}
+
+              {status === "empty" && (
+                <div className="lg:col-span-6">
+                  <CatalogEmptyState
+                    surface="white"
+                    onRetry={() => void refreshCatalog()}
+                  />
+                </div>
+              )}
+
+              {/* Active Product Cards fetched from Supabase `public.products` */}
+              {status === "ready" &&
+                products.map((product) => (
+                  <article
+                    key={product.id}
+                    className="group flex flex-col justify-between border border-[#17212B] bg-[#F5F1E9] p-6 sm:p-8 lg:col-span-6"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-[family-name:var(--font-mono)] text-xs">
+                        <span className="bg-[#E8D9C5] px-2.5 py-1 font-semibold text-[#17212B]">
+                          {product.category}
+                        </span>
+                        <span className="font-semibold text-[#B84A1E]">
+                          {product.availabilityStatus} · {product.priceDisplay}
+                        </span>
                       </div>
+
+                      <div className="mt-5 overflow-hidden border border-[#DDD4C6] bg-[#FFFFFF]">
+                        <div className="relative aspect-[16/10] w-full transition-transform duration-500 group-hover:scale-[1.03]">
+                          {product.heroImage ? (
+                            <Image
+                              src={product.heroImage}
+                              alt={product.heroAlt}
+                              fill
+                              sizes="(max-width: 1024px) 100vw, 45vw"
+                              className="object-cover"
+                            />
+                          ) : (
+                            <div className="ivory-grid flex h-full w-full flex-col items-center justify-center p-6 text-center">
+                              <span className="font-[family-name:var(--font-mono)] text-xs text-[#B84A1E]">
+                                {product.skuPrefix}
+                              </span>
+                              <p className="font-editorial mt-2 text-2xl font-bold text-[#17212B]">
+                                {product.name}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <h3 className="font-editorial mt-5 text-3xl font-bold text-[#17212B]">
+                        {product.name}
+                      </h3>
+                      <p className="mt-1.5 text-sm font-semibold text-[#17212B]">
+                        {product.tagline}
+                      </p>
+                      <p className="prose-pretty mt-3 text-sm leading-relaxed text-[#555E67]">
+                        {product.shortDescription}
+                      </p>
                     </div>
 
-                    <h3 className="font-editorial mt-5 text-3xl font-bold text-[#17212B]">
-                      {product.name}
-                    </h3>
-                    <p className="mt-1.5 text-sm font-semibold text-[#17212B]">
-                      {product.tagline}
-                    </p>
-                    <p className="prose-pretty mt-3 text-sm leading-relaxed text-[#555E67]">
-                      {product.shortDescription}
-                    </p>
-                  </div>
-
-                  <div className="mt-7 flex flex-wrap gap-3 border-t border-[#DDD4C6] pt-6">
-                    <Link
-                      href={`/products/${product.slug}`}
-                      className="inline-flex min-h-11 items-center justify-center bg-[#17212B] px-6 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#E87545] hover:text-[#17212B]"
-                    >
-                      Explore {product.name}
-                    </Link>
-                    <Link
-                      href="/shop"
-                      className="inline-flex min-h-11 items-center justify-center border border-[#17212B] bg-[#FFFFFF] px-6 text-sm font-semibold text-[#17212B] transition-colors hover:bg-[#E87545]"
-                    >
-                      Shop Finishes
-                    </Link>
-                  </div>
-                </article>
-              ))}
+                    <div className="mt-7 flex flex-wrap gap-3 border-t border-[#DDD4C6] pt-6">
+                      <Link
+                        href={`/products/${product.slug}`}
+                        className="inline-flex min-h-11 items-center justify-center bg-[#17212B] px-6 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#E87545] hover:text-[#17212B]"
+                      >
+                        Explore {product.name}
+                      </Link>
+                      <Link
+                        href="/shop"
+                        className="inline-flex min-h-11 items-center justify-center border border-[#17212B] bg-[#FFFFFF] px-6 text-sm font-semibold text-[#17212B] transition-colors hover:bg-[#E87545]"
+                      >
+                        Shop Finishes
+                      </Link>
+                    </div>
+                  </article>
+                ))}
 
               {/* Architectural Future Pipeline Slots (zero invented fake products) */}
               <div className="grid grid-cols-1 gap-6 lg:col-span-6">
@@ -979,7 +1176,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                       Future Companion Hardware
                     </h3>
                     <p className="prose-pretty mt-2 text-sm leading-relaxed text-[#555E67]">
-                      BLOOP&apos;s catalogue schema and store cart are engineered for a
+                      ITZU&apos;s catalogue schema and store cart are engineered for a
                       multi-product lineup. Subsequent devices will debut here with
                       full specifications once finalized.
                     </p>
@@ -1009,7 +1206,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                       Everyday Carry &amp; Desk Series
                     </h3>
                     <p className="prose-pretty mt-2 text-sm leading-relaxed text-[#555E67]">
-                      Expanding BLOOP&apos;s anodized metal and warm glass design
+                      Expanding ITZU&apos;s anodized metal and warm glass design
                       system across future pocketable and tabletop companions.
                     </p>
                   </div>
@@ -1079,7 +1276,7 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                     href="/about"
                     className="inline-flex min-h-12 items-center justify-center border border-[#17212B] px-7 text-sm font-semibold text-[#17212B] transition-colors hover:bg-[#17212B] hover:text-[#FFFFFF]"
                   >
-                    About BLOOP
+                    About ITZU
                   </Link>
                 </div>
               </div>
@@ -1093,14 +1290,14 @@ export function BloopShowroomHome({ products }: BloopShowroomHomeProps) {
                   <div className="editorial-frame relative aspect-[4/3] w-full overflow-hidden border border-[#CDBEAA] bg-[#F5F1E9] shadow-lg">
                     <Image
                       src="/renders/goofy-lifestyle.jpg"
-                      alt="BLOOP industrial material study showing brushed metal lug, woven cordage, and everyday objects."
+                      alt="ITZU industrial material study showing brushed metal lug, woven cordage, and everyday objects."
                       fill
                       sizes="(max-width: 1024px) 100vw, 48vw"
                       className="object-cover"
                     />
                   </div>
                   <figcaption className="mt-3 font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] text-[#17212B]/75 uppercase">
-                    BLOOP STUDIO MATERIALITY · PRE-PRODUCTION HARDWARE DIRECTION
+                    ITZU STUDIO MATERIALITY · PRE-PRODUCTION HARDWARE DIRECTION
                   </figcaption>
                 </motion.figure>
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   EVERYDAY_ESSENTIALS,
   EXPRESSION_STATES,
@@ -85,6 +86,7 @@ function VisorEyes({ state }: { state: ExpressionId }) {
 }
 
 export function GoofyInteractiveDemos() {
+  const shouldReduceMotion = useReducedMotion();
   const [expressionId, setExpressionId] = useState<ExpressionId>("blinking");
   const [tapTick, setTapTick] = useState(0);
   const currentExpression =
@@ -206,7 +208,7 @@ export function GoofyInteractiveDemos() {
             <div className="lg:col-span-6">
               <div className="editorial-frame flex flex-col items-center border border-[#DDD4C6] bg-[#F5F1E9] p-8 sm:p-10">
                 <div className="flex w-full items-center justify-between border-b border-[#DDD4C6] pb-3 font-[family-name:var(--font-mono)] text-xs text-[#68717A]">
-                  <span>BLOOP // GOOFY SIMULATOR</span>
+                  <span>ITZU // GOOFY SIMULATOR</span>
                   <span className="text-[#B84A1E]">{currentExpression.code}</span>
                 </div>
 
@@ -224,20 +226,33 @@ export function GoofyInteractiveDemos() {
                     role="img"
                     aria-label={`Goofy companion pod showing ${currentExpression.label} eyes`}
                     viewBox="0 0 240 280"
-                    className="h-64 w-56"
+                    className="h-64 w-56 drop-shadow-[0_18px_28px_rgba(23,33,43,0.2)]"
                     fill="none"
                   >
+                    <defs>
+                      <linearGradient id="goofyBodyGrad" x1="38" y1="52" x2="202" y2="262" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#263442" />
+                        <stop offset="55%" stopColor="#17212B" />
+                        <stop offset="100%" stopColor="#0F171F" />
+                      </linearGradient>
+                      <linearGradient id="goofyGlassSheen" x1="54" y1="72" x2="186" y2="184" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.16" />
+                        <stop offset="42%" stopColor="#FFFFFF" stopOpacity="0.03" />
+                        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
                     <path
                       d="M52 72 L52 38 C52 24, 62 16, 76 16 L108 16 C116 16, 120 22, 114 30 L84 68"
-                      stroke="#68717A"
+                      stroke="#7C858F"
                       strokeWidth="10"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                    <rect x="38" y="52" width="164" height="210" rx="42" fill="#17212B" />
+                    <rect x="38" y="52" width="164" height="210" rx="42" fill="url(#goofyBodyGrad)" stroke="#2F3E4D" strokeWidth="1.5" />
                     <rect x="202" y="106" width="6" height="32" rx="3" fill="#E87545" />
-                    <rect x="54" y="72" width="132" height="112" rx="28" fill="#0D131A" />
+                    <rect x="54" y="72" width="132" height="112" rx="28" fill="#0B1016" stroke="#283544" strokeWidth="1" />
                     <VisorEyes state={expressionId} />
+                    <rect x="54" y="72" width="132" height="112" rx="28" fill="url(#goofyGlassSheen)" />
                   </svg>
                   <span className="mt-2 font-[family-name:var(--font-mono)] text-xs font-medium text-[#B84A1E]">
                     Tap visor to trigger touch reaction
@@ -437,57 +452,68 @@ export function GoofyInteractiveDemos() {
                   className="group w-full max-w-[240px] border-2 border-[#17212B] bg-[#17212B] p-2.5 transition-transform duration-200 hover:scale-[1.015]"
                 >
                   <div className="relative aspect-[4/4.6] w-full overflow-hidden">
-                    <svg
-                      role="img"
-                      aria-label={`Stored photo frame preview: ${currentPhoto.title}`}
-                      viewBox="0 0 240 276"
-                      className="h-full w-full"
-                    >
-                      <rect width="240" height="276" fill={currentPhoto.palette[0]} />
-                      {currentPhoto.motif === "horizon" && (
-                        <>
-                          <circle cx="164" cy="84" r="34" fill={currentPhoto.palette[1]} />
-                          <path
-                            d="M0 185 Q96 138 240 192 L240 276 L0 276 Z"
-                            fill={currentPhoto.palette[2]}
-                          />
-                        </>
-                      )}
-                      {currentPhoto.motif === "orbit" && (
-                        <>
-                          <circle
-                            cx="120"
-                            cy="134"
-                            r="56"
-                            stroke={currentPhoto.palette[1]}
-                            strokeWidth="2"
-                            fill="none"
-                          />
-                          <circle cx="120" cy="134" r="36" fill={currentPhoto.palette[2]} />
-                        </>
-                      )}
-                      {currentPhoto.motif === "arch" && (
-                        <>
-                          <rect
-                            x="44"
-                            y="44"
-                            width="152"
-                            height="232"
-                            rx="76"
-                            fill={currentPhoto.palette[1]}
-                            opacity="0.35"
-                          />
-                          <rect
-                            x="74"
-                            y="88"
-                            width="92"
-                            height="188"
-                            rx="46"
-                            fill={currentPhoto.palette[2]}
-                          />
-                        </>
-                      )}
-                    </svg>
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={currentPhoto.id}
+                        initial={shouldReduceMotion ? false : { opacity: 0.45, scale: 1.03 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={shouldReduceMotion ? undefined : { opacity: 0.45, scale: 0.98 }}
+                        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                        className="h-full w-full"
+                      >
+                        <svg
+                          role="img"
+                          aria-label={`Stored photo frame preview: ${currentPhoto.title}`}
+                          viewBox="0 0 240 276"
+                          className="h-full w-full"
+                        >
+                          <rect width="240" height="276" fill={currentPhoto.palette[0]} />
+                          {currentPhoto.motif === "horizon" && (
+                            <>
+                              <circle cx="164" cy="84" r="34" fill={currentPhoto.palette[1]} />
+                              <path
+                                d="M0 185 Q96 138 240 192 L240 276 L0 276 Z"
+                                fill={currentPhoto.palette[2]}
+                              />
+                            </>
+                          )}
+                          {currentPhoto.motif === "orbit" && (
+                            <>
+                              <circle
+                                cx="120"
+                                cy="134"
+                                r="56"
+                                stroke={currentPhoto.palette[1]}
+                                strokeWidth="2"
+                                fill="none"
+                              />
+                              <circle cx="120" cy="134" r="36" fill={currentPhoto.palette[2]} />
+                            </>
+                          )}
+                          {currentPhoto.motif === "arch" && (
+                            <>
+                              <rect
+                                x="44"
+                                y="44"
+                                width="152"
+                                height="232"
+                                rx="76"
+                                fill={currentPhoto.palette[1]}
+                                opacity="0.35"
+                              />
+                              <rect
+                                x="74"
+                                y="88"
+                                width="92"
+                                height="188"
+                                rx="46"
+                                fill={currentPhoto.palette[2]}
+                              />
+                            </>
+                          )}
+                        </svg>
+                      </motion.div>
+                    </AnimatePresence>
                   </div>
                 </button>
                 <p className="mt-4 font-editorial text-lg font-bold text-[#17212B]">

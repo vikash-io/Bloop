@@ -5,9 +5,9 @@ import Link from "next/link";
 import { BloopBrandLogo } from "@/components/ui/BloopBrandLogo";
 
 const SOCIAL_CHANNELS = [
-  { id: "instagram", label: "Instagram", handle: "@bloop.hardware" },
-  { id: "x", label: "X / Twitter", handle: "@bloop_studio" },
-  { id: "youtube", label: "YouTube", handle: "BLOOP Lab" },
+  { id: "instagram", label: "Instagram", handle: "@itzu.hardware" },
+  { id: "x", label: "X / Twitter", handle: "@itzu_studio" },
+  { id: "youtube", label: "YouTube", handle: "ITZU Lab" },
 ];
 
 export function Footer() {
@@ -18,21 +18,21 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 gap-12 md:grid-cols-12">
           <div className="md:col-span-4">
-            <Link href="/" aria-label="BLOOP Home">
-              <BloopBrandLogo surface="navy" />
+            <Link href="/" aria-label="ITZU Home">
+              <BloopBrandLogo surface="navy" showSubtitle />
             </Link>
             <p className="prose-pretty mt-4 max-w-xs text-sm leading-relaxed text-[#E8D9C5]/80">
-              BLOOP is a consumer technology company building tactile, expressive hardware
-              objects for everyday life—starting with Product 01, GOOFY.
+              ITZU (&ldquo;It&apos;s you&rdquo;) creates tactile, expressive companion
+              hardware for everyday life—starting with Product 01, GOOFY.
             </p>
             <div className="mt-6 font-[family-name:var(--font-mono)] text-xs text-[#E8D9C5]/75">
               <p className="tracking-[0.14em] text-[#E87545] uppercase">Direct Contact</p>
               <div className="mt-2 flex flex-col gap-1.5">
                 <a
-                  href="mailto:hello@bloop.studio"
+                  href="mailto:hello@itzu.studio"
                   className="inline-flex min-h-8 items-center text-[#F5F1E9] underline decoration-[#E87545]/60 underline-offset-4 hover:text-[#E87545]"
                 >
-                  hello@bloop.studio
+                  hello@itzu.studio
                 </a>
                 <Link
                   href="/support#contact"
@@ -57,7 +57,7 @@ export function Footer() {
                 </li>
                 <li>
                   <Link href="/about" className="hover:text-[#E87545]">
-                    About BLOOP
+                    About ITZU
                   </Link>
                 </li>
                 <li>
@@ -98,7 +98,7 @@ export function Footer() {
               <ul className="mt-4 space-y-2.5 text-sm font-medium text-[#F5F1E9]/90">
                 <li>
                   <Link href="/shop" className="hover:text-[#E87545]">
-                    Shop BLOOP
+                    Shop ITZU
                   </Link>
                 </li>
                 <li>
@@ -166,12 +166,12 @@ export function Footer() {
         </div>
 
         <div className="mt-14 flex flex-col justify-between gap-3 border-t border-[#2A3746] pt-6 font-[family-name:var(--font-mono)] text-[11px] tracking-[0.1em] text-[#E8D9C5]/65 uppercase sm:flex-row sm:items-center">
-          <p>© 2026 BLOOP. All rights reserved.</p>
+          <p>© 2026 ITZU. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={() => window.dispatchEvent(new Event("bloop:replay-intro"))}
-              className="text-[#E8D9C5]/80 underline decoration-[#E87545]/50 underline-offset-4 transition-colors hover:text-[#E87545]"
+              className="border border-[#F5F1E9]/20 px-3 py-1 text-[#E8D9C5]/85 transition-colors hover:border-[#E87545] hover:text-[#E87545]"
             >
               Replay Intro
             </button>

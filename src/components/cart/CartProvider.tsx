@@ -1,13 +1,19 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useSyncExternalStore } from "react";
-import { BLOOP_PRODUCTS, BloopProduct, BloopProductVariant } from "@/data/products";
+import { BloopProduct, BloopProductVariant, mapSupabaseProductRow } from "@/data/products";
 
 export interface CartItem {
   productId: string;
   productSlug: string;
   variantId: string;
   quantity: number;
+  productName?: string;
+  unitPrice?: number;
+  variantName?: string;
+  variantImage?: string;
+  category?: string;
+  availabilityStatus?: string;
 }
 
 interface StoreState {
@@ -34,20 +40,35 @@ function sanitizeStoredItems(rawItems: unknown): CartItem[] {
   for (const entry of rawItems) {
     if (!entry || typeof entry !== "object") continue;
     const candidate = entry as Partial<CartItem>;
-    const product = BLOOP_PRODUCTS.find(
-      (p) => p.id === candidate.productId || p.slug === candidate.productSlug
-    );
-    if (!product) continue;
-    const variant =
-      product.variants.find((v) => v.id === candidate.variantId) ??
-      product.variants[0];
+    if (
+      typeof candidate.productId !== "string" ||
+      !candidate.productId.trim() ||
+      typeof candidate.productSlug !== "string" ||
+      !candidate.productSlug.trim() ||
+      typeof candidate.variantId !== "string" ||
+      !candidate.variantId.trim()
+    ) {
+      continue;
+    }
     const qtyNum = typeof candidate.quantity === "number" ? Math.round(candidate.quantity) : 1;
     const clampedQty = Math.max(1, Math.min(10, Number.isFinite(qtyNum) ? qtyNum : 1));
     valid.push({
-      productId: product.id,
-      productSlug: product.slug,
-      variantId: variant.id,
+      productId: candidate.productId,
+      productSlug: candidate.productSlug,
+      variantId: candidate.variantId,
       quantity: clampedQty,
+      productName: typeof candidate.productName === "string" ? candidate.productName : undefined,
+      unitPrice:
+        typeof candidate.unitPrice === "number" && Number.isFinite(candidate.unitPrice)
+          ? candidate.unitPrice
+          : undefined,
+      variantName: typeof candidate.variantName === "string" ? candidate.variantName : undefined,
+      variantImage: typeof candidate.variantImage === "string" ? candidate.variantImage : undefined,
+      category: typeof candidate.category === "string" ? candidate.category : undefined,
+      availabilityStatus:
+        typeof candidate.availabilityStatus === "string"
+          ? candidate.availabilityStatus
+          : undefined,
     });
   }
   return valid;
@@ -138,9 +159,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const getSelectedVariant = useCallback(
     (product: BloopProduct): BloopProductVariant => {
       const selectedId = state.selectedVariantsByProduct[product.slug];
-      return (
-        product.variants.find((v) => v.id === selectedId) ?? product.variants[0]
-      );
+      return product.variants.find((v) => v.id === selectedId) ?? product.variants[0];
     },
     [state.selectedVariantsByProduct]
   );
@@ -168,7 +187,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const items = existing
         ? current.items.map((i) =>
             i.productId === product.id && i.variantId === resolvedVariant.id
-              ? { ...i, quantity: Math.min(10, i.quantity + safeQty) }
+              ? {
+                  ...i,
+                  quantity: Math.min(10, i.quantity + safeQty),
+                  productName: product.name,
+                  unitPrice: product.price,
+                  variantName: resolvedVariant.name,
+                  variantImage: resolvedVariant.image,
+                  category: product.category,
+                  availabilityStatus: product.availabilityStatus,
+                }
               : i
           )
         : [
@@ -178,6 +206,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               productSlug: product.slug,
               variantId: resolvedVariant.id,
               quantity: safeQty,
+              productName: product.name,
+              unitPrice: product.price,
+              variantName: resolvedVariant.name,
+              variantImage: resolvedVariant.image,
+              category: product.category,
+              availabilityStatus: product.availabilityStatus,
             },
           ];
       writeStorage({ ...current, items });
@@ -241,11 +275,28 @@ export function useCart() {
   return ctx;
 }
 
-export function resolveCartProduct(item: CartItem) {
-  const product =
-    BLOOP_PRODUCTS.find((p) => p.id === item.productId || p.slug === item.productSlug) ??
-    BLOOP_PRODUCTS[0];
-  const variant =
-    product.variants.find((v) => v.id === item.variantId) ?? product.variants[0];
-  return { product, variant };
+export function resolveCartProduct(item: CartItem, liveProducts: BloopProduct[]) {
+  const matched = liveProducts.find(
+    (p) => p.id === item.productId || p.slug === item.productSlug
+  );
+  if (matched) {
+    const variant =
+      matched.variants.find((v) => v.id === item.variantId) ?? matched.variants[0];
+    return { product: matched, variant };
+  }
+
+  // Fallback from stored CartItem snapshot while live catalog is loading or for archived items
+  const snapshotProduct = mapSupabaseProductRow({
+    id: item.productId,
+    name: item.productName ?? item.productSlug,
+    price: item.unitPrice ?? 0,
+  });
+  const snapshotVariant =
+    snapshotProduct.variants.find((v) => v.id === item.variantId) ?? {
+      ...snapshotProduct.variants[0],
+      id: item.variantId,
+      name: item.variantName ?? snapshotProduct.variants[0].name,
+      image: item.variantImage ?? snapshotProduct.variants[0].image,
+    };
+  return { product: snapshotProduct, variant: snapshotVariant };
 }

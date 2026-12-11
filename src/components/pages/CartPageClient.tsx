@@ -1,26 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { resolveCartProduct, useCart } from "@/components/cart/CartProvider";
-
-function formatInr(amount: number) {
-  return `₹${amount.toLocaleString("en-IN")}`;
-}
+import { useCatalog } from "@/components/products/CatalogProvider";
+import { formatInrPrice } from "@/data/products";
 
 export function CartPageClient() {
   const { items, totalCount, updateQuantity, removeItem, clearCart } = useCart();
-  const [showCheckoutNotice, setShowCheckoutNotice] = useState(false);
+  const { products } = useCatalog();
 
-  const subtotalMin = items.reduce((sum, item) => {
-    const { product } = resolveCartProduct(item);
-    return sum + product.priceRangeMin * item.quantity;
-  }, 0);
-
-  const subtotalMax = items.reduce((sum, item) => {
-    const { product } = resolveCartProduct(item);
-    return sum + product.priceRangeMax * item.quantity;
+  const subtotalAmount = items.reduce((sum, item) => {
+    const { product } = resolveCartProduct(item, products);
+    return sum + product.price * item.quantity;
   }, 0);
 
   return (
@@ -29,7 +22,7 @@ export function CartPageClient() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="font-[family-name:var(--font-mono)] text-xs font-medium tracking-[0.18em] text-[#B84A1E] uppercase">
-              BLOOP Storefront
+              ITZU Storefront
             </p>
             <h1
               id="main-heading"
@@ -41,10 +34,7 @@ export function CartPageClient() {
           {items.length > 0 && (
             <button
               type="button"
-              onClick={() => {
-                clearCart();
-                setShowCheckoutNotice(false);
-              }}
+              onClick={clearCart}
               className="inline-flex min-h-10 self-start border border-[#DDD4C6] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#555E67] transition-colors hover:border-[#B91C1C] hover:text-[#B91C1C] sm:self-auto"
             >
               Clear Cart
@@ -55,10 +45,10 @@ export function CartPageClient() {
         {items.length === 0 ? (
           <div className="mt-10 border border-[#DDD4C6] bg-[#FFFFFF] p-10 text-center sm:p-16">
             <h2 className="font-editorial text-2xl font-bold text-[#17212B]">
-              Your BLOOP cart is empty.
+              Your ITZU cart is empty.
             </h2>
             <p className="mx-auto mt-3 max-w-md text-sm text-[#555E67] sm:text-base">
-              Browse the BLOOP product catalogue or shop available finishes to add items
+              Browse the ITZU product catalogue or shop available finishes to add items
               to your cart.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-4">
@@ -66,7 +56,7 @@ export function CartPageClient() {
                 href="/shop"
                 className="inline-flex min-h-12 items-center justify-center bg-[#E87545] px-7 text-sm font-bold text-[#17212B] hover:opacity-90"
               >
-                Shop BLOOP
+                Shop ITZU
               </Link>
               <Link
                 href="/products"
@@ -81,21 +71,27 @@ export function CartPageClient() {
             <div className="border border-[#DDD4C6] bg-[#FFFFFF] p-6 sm:p-8 lg:col-span-7">
               <ul className="divide-y divide-[#DDD4C6]">
                 {items.map((item) => {
-                  const { product, variant } = resolveCartProduct(item);
+                  const { product, variant } = resolveCartProduct(item, products);
 
                   return (
                     <li
-                      key={`${product.id}-${variant.id}`}
+                      key={`${item.productId}-${item.variantId}`}
                       className="flex flex-col gap-5 py-6 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
                     >
                       <div className="relative h-28 w-28 shrink-0 overflow-hidden border border-[#DDD4C6] bg-[#F5F1E9]">
-                        <Image
-                          src={variant.image}
-                          alt={`${product.name} — ${variant.name}`}
-                          fill
-                          sizes="112px"
-                          className="object-cover"
-                        />
+                        {variant.image ? (
+                          <Image
+                            src={variant.image}
+                            alt={`${product.name} — ${variant.name}`}
+                            fill
+                            sizes="112px"
+                            className="object-cover"
+                          />
+                        ) : (
+                          <div className="ivory-grid flex h-full w-full items-center justify-center font-[family-name:var(--font-mono)] text-[10px] text-[#68717A] uppercase">
+                            ITZU
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-1 flex-col justify-between gap-4">
@@ -114,13 +110,13 @@ export function CartPageClient() {
                               — {variant.name}
                             </h2>
                             <p className="mt-1 font-[family-name:var(--font-mono)] text-xs font-semibold text-[#B84A1E]">
-                              Est. {product.priceDisplay} / unit
+                              {product.priceDisplay} / unit
                             </p>
                           </div>
 
                           <button
                             type="button"
-                            onClick={() => removeItem(product.id, variant.id)}
+                            onClick={() => removeItem(item.productId, item.variantId)}
                             className="shrink-0 text-xs font-semibold text-[#68717A] underline hover:text-[#B91C1C]"
                           >
                             Remove
@@ -132,7 +128,7 @@ export function CartPageClient() {
                             <button
                               type="button"
                               aria-label={`Decrease quantity of ${product.name} ${variant.name}`}
-                              onClick={() => updateQuantity(product.id, variant.id, -1)}
+                              onClick={() => updateQuantity(item.productId, item.variantId, -1)}
                               className="inline-flex h-10 w-10 items-center justify-center text-base font-semibold text-[#17212B] hover:bg-[#E8D9C5]"
                             >
                               −
@@ -143,7 +139,7 @@ export function CartPageClient() {
                             <button
                               type="button"
                               aria-label={`Increase quantity of ${product.name} ${variant.name}`}
-                              onClick={() => updateQuantity(product.id, variant.id, 1)}
+                              onClick={() => updateQuantity(item.productId, item.variantId, 1)}
                               className="inline-flex h-10 w-10 items-center justify-center text-base font-semibold text-[#17212B] hover:bg-[#E8D9C5]"
                             >
                               +
@@ -151,8 +147,7 @@ export function CartPageClient() {
                           </div>
 
                           <p className="font-[family-name:var(--font-mono)] text-sm font-semibold text-[#17212B]">
-                            {formatInr(item.quantity * product.priceRangeMin)} –{" "}
-                            {formatInr(item.quantity * product.priceRangeMax)}
+                            {formatInrPrice(item.quantity * product.price)}
                           </p>
                         </div>
                       </div>
@@ -175,45 +170,35 @@ export function CartPageClient() {
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#555E67]">Estimated Subtotal</dt>
+                  <dt className="text-[#555E67]">Subtotal</dt>
                   <dd className="font-[family-name:var(--font-mono)] font-bold text-[#17212B]">
-                    {formatInr(subtotalMin)} – {formatInr(subtotalMax)}
+                    {formatInrPrice(subtotalAmount)}
                   </dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-[#555E67]">Payment Provider</dt>
-                  <dd className="text-xs text-[#68717A]">Pending launch release</dd>
+                  <dt className="text-[#555E67]">Confirmation Method</dt>
+                  <dd className="text-xs font-medium text-[#B84A1E]">
+                    Manual review (No online payment)
+                  </dd>
                 </div>
               </dl>
 
-              <button
-                type="button"
-                aria-expanded={showCheckoutNotice}
-                onClick={() => setShowCheckoutNotice((prev) => !prev)}
+              <Link
+                href="/checkout"
                 className="mt-6 inline-flex min-h-12 w-full items-center justify-center bg-[#E87545] px-6 text-sm font-bold text-[#17212B] transition-opacity hover:opacity-90"
               >
-                Checkout
-              </button>
+                Proceed to Order Request
+              </Link>
 
-              {showCheckoutNotice && (
-                <div
-                  aria-live="polite"
-                  className="mt-4 border border-[#17212B] bg-[#F5F1E9] p-5 text-sm"
+              <div className="mt-4 flex items-center justify-between text-xs text-[#68717A]">
+                <span>No payment charged online.</span>
+                <Link
+                  href="/orders"
+                  className="font-semibold text-[#17212B] underline decoration-[#E87545] underline-offset-4 hover:text-[#B84A1E]"
                 >
-                  <p className="font-[family-name:var(--font-mono)] text-xs font-semibold text-[#B84A1E] uppercase">
-                    Checkout Not Yet Active
-                  </p>
-                  <p className="mt-2 text-[#555E67]">
-                    No payment provider is connected yet because BLOOP&apos;s debut
-                    product is in pre-production. You can keep items saved in your cart
-                    or reach out via{" "}
-                    <Link href="/support#contact" className="font-semibold text-[#17212B] underline">
-                      BLOOP Support
-                    </Link>{" "}
-                    for launch updates.
-                  </p>
-                </div>
-              )}
+                  My Orders →
+                </Link>
+              </div>
             </aside>
           </div>
         )}

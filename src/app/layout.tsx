@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Outfit, Work_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { BloopMotionProvider } from "@/components/ui/MotionPrimitives";
 import { BloopIntroOverlay } from "@/components/intro/BloopIntroOverlay";
+import { AuthProvider } from "@/components/auth/AuthProvider";
+import { CatalogProvider } from "@/components/products/CatalogProvider";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { Navbar } from "@/components/sections/Navbar";
 import { Footer } from "@/components/sections/Footer";
@@ -26,33 +29,33 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://bloop.studio"),
+  metadataBase: new URL("https://itzu.studio"),
   title: {
-    default: "BLOOP — Consumer Technology & Companion Hardware",
-    template: "%s | BLOOP",
+    default: "ITZU — Personal Companion Hardware | It's You",
+    template: "%s | ITZU",
   },
   description:
-    "BLOOP creates thoughtfully designed technology products that bring personality, creativity, and usefulness into everyday life. Discover GOOFY, our debut companion device.",
+    "ITZU (\"It's you\") creates thoughtfully designed companion hardware that reflects your music, memories, and presence—starting with GOOFY.",
   openGraph: {
     type: "website",
-    siteName: "BLOOP",
-    title: "BLOOP — Consumer Technology & Companion Hardware",
+    siteName: "ITZU",
+    title: "ITZU — Personal Companion Hardware | It's You",
     description:
-      "Small ideas. Extraordinary experiences. Discover BLOOP hardware and our debut interactive companion GOOFY.",
+      "Built around \"It's you.\" Discover ITZU hardware and our debut interactive companion GOOFY.",
     images: [
       {
         url: "/renders/goofy-lifestyle.jpg",
         width: 1200,
         height: 900,
-        alt: "BLOOP consumer hardware showcase featuring GOOFY.",
+        alt: "ITZU consumer hardware showcase featuring GOOFY.",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "BLOOP — Consumer Technology & Companion Hardware",
+    title: "ITZU — Personal Companion Hardware | It's You",
     description:
-      "Small ideas. Extraordinary experiences. Discover BLOOP hardware and Product 01: GOOFY.",
+      "Built around \"It's you.\" Discover ITZU hardware and Product 01: GOOFY.",
     images: ["/renders/goofy-lifestyle.jpg"],
   },
 };
@@ -84,15 +87,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <BloopMotionProvider>
           <BloopIntroOverlay />
-          <CartProvider>
-            <div id="bloop-app-shell" className="flex min-h-full flex-1 flex-col">
-              <Navbar />
-              <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
-                {children}
-              </main>
-              <Footer />
-            </div>
-          </CartProvider>
+          <AuthProvider>
+            <CatalogProvider>
+              <CartProvider>
+                <div id="bloop-app-shell" className="flex min-h-full flex-1 flex-col">
+                  <Suspense
+                    fallback={
+                      <header className="sticky top-0 z-40 h-16 border-b border-[#DDD4C6] bg-[#F5F1E9]/90 backdrop-blur-md" />
+                    }
+                  >
+                    <Navbar />
+                  </Suspense>
+                  <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+                    {children}
+                  </main>
+                  <Footer />
+                </div>
+              </CartProvider>
+            </CatalogProvider>
+          </AuthProvider>
         </BloopMotionProvider>
       </body>
     </html>

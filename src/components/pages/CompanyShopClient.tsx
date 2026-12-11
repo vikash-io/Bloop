@@ -4,12 +4,14 @@ import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import {
-  BloopProduct,
-  getAllProducts,
-  getProductCategories,
-} from "@/data/products";
+import { BloopProduct } from "@/data/products";
 import { useCart } from "@/components/cart/CartProvider";
+import { useCatalog } from "@/components/products/CatalogProvider";
+import {
+  CatalogEmptyState,
+  CatalogErrorState,
+  CatalogLoadingState,
+} from "@/components/products/CatalogStates";
 
 type ToneFilter = "all" | "warm" | "dark" | "cool";
 
@@ -45,24 +47,35 @@ function ShopProductCard({
     <article className="grid grid-cols-1 gap-8 border border-[#DDD4C6] bg-[#FFFFFF] p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
       <div className="lg:col-span-5">
         <div className="editorial-frame relative aspect-square w-full overflow-hidden border border-[#DDD4C6] bg-[#F5F1E9]">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeVariant.image}
-              initial={shouldReduceMotion ? false : { opacity: 0.55, scale: 1.03 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0.55, scale: 0.98 }}
-              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-              className="relative h-full w-full"
-            >
-              <Image
-                src={activeVariant.image}
-                alt={activeVariant.alt}
-                fill
-                sizes="(max-width: 1024px) 100vw, 40vw"
-                className="object-cover"
-              />
-            </motion.div>
-          </AnimatePresence>
+          {activeVariant.image ? (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeVariant.image}
+                initial={shouldReduceMotion ? false : { opacity: 0.55, scale: 1.03 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0.55, scale: 0.98 }}
+                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                className="relative h-full w-full"
+              >
+                <Image
+                  src={activeVariant.image}
+                  alt={activeVariant.alt}
+                  fill
+                  sizes="(max-width: 1024px) 100vw, 40vw"
+                  className="object-cover"
+                />
+              </motion.div>
+            </AnimatePresence>
+          ) : (
+            <div className="ivory-grid flex h-full w-full flex-col items-center justify-center p-8 text-center">
+              <span className="font-[family-name:var(--font-mono)] text-xs text-[#B84A1E]">
+                ITZU // {product.skuPrefix}
+              </span>
+              <p className="font-editorial mt-3 text-3xl font-bold text-[#17212B]">
+                {product.name}
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
@@ -145,8 +158,11 @@ function ShopProductCard({
 }
 
 export function CompanyShopClient() {
-  const products = getAllProducts();
-  const categories = getProductCategories();
+  const { products, status, errorMessage, refreshCatalog } = useCatalog();
+  const categories = useMemo(
+    () => Array.from(new Set(products.map((p) => p.category))),
+    [products]
+  );
 
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [toneFilter, setToneFilter] = useState<ToneFilter>("all");
@@ -163,17 +179,17 @@ export function CompanyShopClient() {
         <div className="flex flex-col justify-between gap-6 border-b border-[#DDD4C6] pb-8 lg:flex-row lg:items-end">
           <div>
             <p className="font-[family-name:var(--font-mono)] text-xs font-medium tracking-[0.18em] text-[#B84A1E] uppercase">
-              BLOOP Store
+              ITZU Store
             </p>
             <h1
               id="main-heading"
               className="font-editorial mt-2 text-4xl font-bold tracking-[-0.035em] text-[#17212B] sm:text-5xl"
             >
-              Shop BLOOP
+              Shop ITZU
             </h1>
             <p className="prose-pretty mt-3 max-w-xl text-base text-[#555E67]">
-              Company-wide storefront for all available BLOOP hardware releases and
-              concept editions.
+              Company-wide storefront connected directly to ITZU&apos;s live hardware
+              catalogue.
             </p>
           </div>
 
@@ -212,7 +228,7 @@ export function CompanyShopClient() {
               ))}
             </div>
 
-            <label className="inline-flex items-center gap-2 border border-[#DDD4C6] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#17212B]">
+            <label className="inline-flex min-h-10 items-center gap-2 border border-[#DDD4C6] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#17212B] transition-colors focus-within:border-[#17212B]">
               <span className="text-[#68717A]">Finish Tone:</span>
               <select
                 value={toneFilter}
@@ -232,7 +248,7 @@ export function CompanyShopClient() {
           {lastAdded && (
             <div className="flex items-center justify-between border border-[#17212B] bg-[#FFFFFF] px-4 py-3 text-sm">
               <span>
-                Added <strong>{lastAdded}</strong> to your BLOOP cart.
+                Added <strong>{lastAdded}</strong> to your ITZU cart.
               </span>
               <Link
                 href="/cart"
@@ -245,14 +261,29 @@ export function CompanyShopClient() {
         </div>
 
         <div className="mt-8 space-y-8">
-          {visibleProducts.map((product) => (
-            <ShopProductCard
-              key={product.id}
-              product={product}
-              toneFilter={toneFilter}
-              onAdded={setLastAdded}
+          {status === "loading" && <CatalogLoadingState surface="ivory" />}
+          {status === "error" && (
+            <CatalogErrorState
+              surface="ivory"
+              message={errorMessage}
+              onRetry={() => void refreshCatalog()}
             />
-          ))}
+          )}
+          {status === "empty" && (
+            <CatalogEmptyState
+              surface="ivory"
+              onRetry={() => void refreshCatalog()}
+            />
+          )}
+          {status === "ready" &&
+            visibleProducts.map((product) => (
+              <ShopProductCard
+                key={product.id}
+                product={product}
+                toneFilter={toneFilter}
+                onAdded={setLastAdded}
+              />
+            ))}
         </div>
       </div>
     </div>

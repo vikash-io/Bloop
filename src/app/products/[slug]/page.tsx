@@ -1,26 +1,20 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
-import { BLOOP_PRODUCTS, getProductBySlug } from "@/data/products";
-import { ProductExperienceClient } from "@/components/pages/ProductExperienceClient";
+import { requireAuthenticatedUser } from "@/lib/auth/server";
+import { ProductExperienceLoader } from "@/components/pages/ProductExperienceLoader";
 
 export function generateStaticParams() {
-  return BLOOP_PRODUCTS.map((product) => ({
-    slug: product.slug,
-  }));
+  return [{ slug: "goofy" }];
 }
 
 export async function generateMetadata({
   params,
 }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
-  if (!product) {
-    return { title: "Product Not Found" };
-  }
+  const label = slug === "goofy" ? "Goofy Companion" : slug.replace(/-/g, " ");
   return {
-    title: `${product.name} — ${product.category}`,
-    description: product.shortDescription,
+    title: `${label} — Product`,
+    description: `Explore ${label} by ITZU, fetched live from our hardware catalogue.`,
   };
 }
 
@@ -30,13 +24,8 @@ async function ProductSlugContent({
   params: PageProps<"/products/[slug]">["params"];
 }) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
-
-  if (!product) {
-    notFound();
-  }
-
-  return <ProductExperienceClient product={product} />;
+  await requireAuthenticatedUser(`/products/${slug}`);
+  return <ProductExperienceLoader slug={slug} />;
 }
 
 export default function ProductSlugPage({
